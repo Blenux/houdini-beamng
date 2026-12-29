@@ -42,7 +42,7 @@ def _expand_table(rows: list) -> tuple[list[str], list[dict]]:
     out: list[dict] = []
     for row in rows:
         if isinstance(row, dict):
-            state.update(row)
+            state.update({str(k).rstrip(":"): v for k, v in row.items()})
             continue
         if not isinstance(row, list):
             continue
@@ -54,7 +54,8 @@ def _expand_table(rows: list) -> tuple[list[str], list[dict]]:
             rec[k] = v
         for extra in row:
             if isinstance(extra, dict):
-                rec.update(extra)
+                rec.update({str(k).rstrip(":"): v
+                            for k, v in extra.items()})
         out.append(rec)
     return header or [], out
 
