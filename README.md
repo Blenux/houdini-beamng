@@ -33,6 +33,19 @@ JSON if you move the repo.
 
 ## Usage
 
+### Shelf (easiest)
+
+A **BeamNG** shelf ships in `houdini/toolbar/` and auto-loads with the
+package: four buttons that pop a file dialog and do everything for you:
+
+- **JBeam Import** / **DAE Import** - pick a file, get a geo node
+- **JBeam Export** / **DAE Export** - select a node, pick a path, done
+
+(After installing the package, restart Houdini and enable the shelf via
+the `+` in the shelf area if it isn't visible.)
+
+### HDAs
+
 Add a Python SOP (`TAB -> Python`), add spare string parms `file`,
 `part`, `name`, `templ`, and paste one of the snippets from
 `houdini/sop_snippets/`:

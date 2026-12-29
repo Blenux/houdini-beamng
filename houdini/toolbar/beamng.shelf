@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<shelfDocument>
+  <!-- BeamNG shelf: one-click jbeam/dae import/export -->
+  <tool name="beamng_import_jbeam" label="JBeam Import" icon="SOP_file">
+    <script scriptType="python"><![CDATA[import beamng_houdini.gui as bg
+bg.import_jbeam()]]></script>
+  </tool>
+
+  <tool name="beamng_import_dae" label="DAE Import" icon="SOP_file">
+    <script scriptType="python"><![CDATA[import beamng_houdini.gui as bg
+bg.import_dae()]]></script>
+  </tool>
+
+  <tool name="beamng_export_jbeam" label="JBeam Export" icon="SOP_output">
+    <script scriptType="python"><![CDATA[import beamng_houdini.gui as bg
+bg.export_jbeam()]]></script>
+  </tool>
+
+  <tool name="beamng_export_dae" label="DAE Export" icon="SOP_output">
+    <script scriptType="python"><![CDATA[import beamng_houdini.gui as bg
+bg.export_dae()]]></script>
+  </tool>
+
+  <toolshelf name="beamng" label="BeamNG">
+    <memberTool name="beamng_import_jbeam"/>
+    <memberTool name="beamng_import_dae"/>
+    <memberTool name="beamng_export_jbeam"/>
+    <memberTool name="beamng_export_dae"/>
+  </toolshelf>
+</shelfDocument>
