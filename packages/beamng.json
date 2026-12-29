@@ -1,0 +1,19 @@
+{
+    "env": [
+        {
+            "BEAMNG_HOUDINI": "/mnt/nvme0n1/git/houdini"
+        },
+        {
+            "PYTHONPATH": [
+                "$BEAMNG_HOUDINI/houdini/python3.13libs",
+                "$BEAMNG_HOUDINI"
+            ]
+        },
+        {
+            "HOUDINI_PATH": [
+                "$BEAMNG_HOUDINI/houdini",
+                "&"
+            ]
+        }
+    ]
+}
