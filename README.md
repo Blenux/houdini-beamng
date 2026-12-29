@@ -37,12 +37,20 @@ Add a Python SOP (`TAB -> Python`), add spare string parms `file`,
 `part`, `name`, `templ`, and paste one of the snippets from
 `houdini/sop_snippets/`:
 
-| Snippet | What it does |
+The easiest way is the prebuilt HDAs in `houdini/otls/` (auto-installed
+via the package's `HOUDINI_PATH`):
+
+| TAB node | What it does |
 |---|---|
-| `jbeam_import.py` | `.jbeam` -> points/edges/faces + `jbeam_*` attributes |
-| `jbeam_export.py` | geometry -> `.jbeam` (optional `templ` keeps information/slots/flexbodies) |
-| `dae_import.py`   | `.dae` -> polygons + `N`, `uv`, `shop_materialpath` |
-| `dae_export.py`   | polygons -> `.dae` |
+| `beamng::jbeam_import` | `.jbeam` -> points/edges/faces + `jbeam_*` attrs |
+| `beamng::jbeam_export` | geometry -> `.jbeam` (optional `bng_templ` keeps information/slots/flexbodies) |
+| `beamng::dae_import`   | `.dae` -> polygons + `N`, `uv`, `shop_materialpath` |
+| `beamng::dae_export`   | polygons -> `.dae` |
+
+All four expose a file-browser `bng_file` parm and a `bng_convert`
+toggle (BeamNG Z-up/-Y-forward <-> Houdini Y-up/+Z-forward, on by
+default). Exports write on cook. Rebuild with
+`hython tools/make_hdas.py`.
 
 Or call the API directly from hython / the Python shell:
 
@@ -83,6 +91,6 @@ meshes (up to 2.1M points).
 - [x] SJSON parser + serializer
 - [x] jbeam <-> geometry round-trip with attr passthrough
 - [x] COLLADA import/export (positions, normals, UVs, materials, transforms)
-- [ ] HDA wrappers with proper parameter interfaces
+- [x] HDA wrappers (`beamng::*` SOPs in `houdini/otls/`)
 - [ ] slot/part-tree helpers, refNodes handling, flexbody material linking
 - [ ] variable ($=) round-trip on export (currently bakes values)
