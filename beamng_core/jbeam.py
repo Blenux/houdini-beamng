@@ -47,7 +47,7 @@ def _expand_table(rows: list) -> tuple[list[str], list[dict]]:
         if not isinstance(row, list):
             continue
         if header is None:
-            header = [str(c) for c in row]
+            header = [str(c).rstrip(":") for c in row]
             continue
         rec = dict(state)
         for k, v in zip(header, row):
