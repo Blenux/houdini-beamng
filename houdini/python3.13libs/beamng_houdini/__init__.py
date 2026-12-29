@@ -20,6 +20,7 @@ for _p in (_REPO_ROOT,):
 import hou  # noqa: E402
 
 from beamng_core import sjson  # noqa: E402
+from beamng_core.coords import bng_to_hou, hou_to_bng  # noqa: E402
 from beamng_core.dae import load as dae_load, dump as dae_dump  # noqa: E402
 from beamng_core.geometry import JbeamGeo, Mesh  # noqa: E402
 from beamng_core.jbeam import JbeamFile, JbeamPart  # noqa: E402
@@ -29,7 +30,8 @@ NODE_NAME_ATTR = "jbeam_name"
 
 # ---------------------------------------------------------------- dae -> geo
 
-def mesh_to_geo(geo: hou.Geometry, mesh: Mesh) -> None:
+def mesh_to_geo(geo: hou.Geometry, mesh: Mesh,
+                convert: bool = True) -> None:
     n_attr = uv_attr = None
     if mesh.normals and len(mesh.normals) == len(mesh.points):
         n_attr = geo.findPointAttrib("N") or \
@@ -39,12 +41,13 @@ def mesh_to_geo(geo: hou.Geometry, mesh: Mesh) -> None:
             geo.addAttrib(hou.attribType.Point, "uv", (0.0, 0.0, 0.0))
     mat_attr = geo.findPrimAttrib("shop_materialpath") or \
         geo.addAttrib(hou.attribType.Prim, "shop_materialpath", "")
+    xform = bng_to_hou if convert else (lambda p: p)
     pts = []
     for i, pos in enumerate(mesh.points):
         pt = geo.createPoint()
-        pt.setPosition(hou.Vector3(*pos))
+        pt.setPosition(hou.Vector3(*xform(pos)))
         if n_attr:
-            pt.setAttribValue(n_attr, tuple(mesh.normals[i][:3]))
+            pt.setAttribValue(n_attr, tuple(xform(mesh.normals[i])[:3]))
         if uv_attr:
             pt.setAttribValue(uv_attr,
                               (mesh.uvs[i][0], mesh.uvs[i][1], 0.0))
@@ -58,21 +61,24 @@ def mesh_to_geo(geo: hou.Geometry, mesh: Mesh) -> None:
             prim.setAttribValue(mat_attr, mat)
 
 
-def dae_to_geo(geo: hou.Geometry, path: str) -> list[str]:
+def dae_to_geo(geo: hou.Geometry, path: str,
+               convert: bool = True) -> list[str]:
     names = []
     for mesh in dae_load(path):
-        mesh_to_geo(geo, mesh)
+        mesh_to_geo(geo, mesh, convert=convert)
         names.append(mesh.name)
     return names
 
 
-def geo_to_mesh(geo: hou.Geometry, name: str = "mesh") -> Mesh:
+def geo_to_mesh(geo: hou.Geometry, name: str = "mesh",
+                convert: bool = True) -> Mesh:
+    xform = hou_to_bng if convert else (lambda p: p)
     mesh = Mesh(name=name)
     pts = geo.points()
-    mesh.points = [list(p.position()) for p in pts]
+    mesh.points = [xform(p.position()) for p in pts]
     n_attr = geo.findPointAttrib("N")
     if n_attr:
-        mesh.normals = [list(p.attribValue(n_attr))[:3] for p in pts]
+        mesh.normals = [xform(p.attribValue(n_attr))[:3] for p in pts]
     uv_attr = geo.findPointAttrib("uv")
     if uv_attr:
         mesh.uvs = [list(p.attribValue(uv_attr))[:2] for p in pts]
@@ -89,13 +95,15 @@ def geo_to_mesh(geo: hou.Geometry, name: str = "mesh") -> Mesh:
     return mesh
 
 
-def geo_to_dae(geo: hou.Geometry, path: str, name: str = "mesh") -> None:
-    dae_dump([geo_to_mesh(geo, name)], path)
+def geo_to_dae(geo: hou.Geometry, path: str, name: str = "mesh",
+               convert: bool = True) -> None:
+    dae_dump([geo_to_mesh(geo, name, convert=convert)], path)
 
 
 # ------------------------------------------------------------- jbeam -> geo
 
-def jgeo_to_geo(geo: hou.Geometry, jg: JbeamGeo) -> None:
+def jgeo_to_geo(geo: hou.Geometry, jg: JbeamGeo,
+                convert: bool = True) -> None:
     """Populate a hou.Geometry from a JbeamGeo.
 
     Uses only bulk APIs - every per-element write invalidates existing
@@ -103,9 +111,10 @@ def jgeo_to_geo(geo: hou.Geometry, jg: JbeamGeo) -> None:
     """
     import json as _json
 
+    xform = bng_to_hou if convert else (lambda p: p)
     for pos in jg.points:
         pt = geo.createPoint()
-        pt.setPosition(hou.Vector3(*pos))
+        pt.setPosition(hou.Vector3(*xform(pos)))
     geo.addAttrib(hou.attribType.Point, NODE_NAME_ATTR, "")
     geo.setPointStringAttribValues(NODE_NAME_ATTR, list(jg.node_names))
     for key, vals in jg.node_attrs.items():
@@ -173,26 +182,28 @@ def _bulk_attr(geo, atype, name, vals, count):
 
 
 def jbeam_to_geo(geo: hou.Geometry, path: str,
-                 part: str | None = None) -> list[str]:
+                 part: str | None = None,
+                 convert: bool = True) -> list[str]:
     jf = JbeamFile.load(path)
     names = []
     for name, p in jf.parts.items():
         if part and name != part:
             continue
-        jgeo_to_geo(geo, p.to_geo())
+        jgeo_to_geo(geo, p.to_geo(), convert=convert)
         names.append(name)
     return names
 
 
 # ------------------------------------------------------------- geo -> jbeam
 
-def geo_to_jgeo(geo: hou.Geometry) -> JbeamGeo:
+def geo_to_jgeo(geo: hou.Geometry, convert: bool = True) -> JbeamGeo:
+    xform = hou_to_bng if convert else (lambda p: p)
     jg = JbeamGeo()
     pts = geo.points()
     pt_index = {pt: i for i, pt in enumerate(pts)}
     name_attr = geo.findPointAttrib(NODE_NAME_ATTR)
     for i, pt in enumerate(pts):
-        jg.points.append(list(pt.position()))
+        jg.points.append(xform(pt.position()))
         nm = pt.attribValue(name_attr) if name_attr else ""
         jg.node_names.append(nm or f"n{i}")
     for attr in geo.pointAttribs():
@@ -225,7 +236,8 @@ def geo_to_jgeo(geo: hou.Geometry) -> JbeamGeo:
 
 def geo_to_jbeam(geo: hou.Geometry, path: str,
                  part_name: str = "part",
-                 template_path: str | None = None) -> None:
+                 template_path: str | None = None,
+                 convert: bool = True) -> None:
     """Write geometry as a jbeam part. If template_path is given, its
     non-geometry sections (information, slots, flexbodies, ...) are kept."""
     base = {}
@@ -237,5 +249,5 @@ def geo_to_jbeam(geo: hou.Geometry, path: str,
             name = src.name
             base = {k: v for k, v in src.sections.items()
                     if k not in ("nodes", "beams", "triangles", "quads")}
-    part = JbeamPart.from_geo(name, geo_to_jgeo(geo), base)
+    part = JbeamPart.from_geo(name, geo_to_jgeo(geo, convert=convert), base)
     JbeamFile({name: part}).dump(path)

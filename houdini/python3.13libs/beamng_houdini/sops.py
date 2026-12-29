@@ -27,11 +27,17 @@ def _parm(node, name: str, default: str = "") -> str:
     return p.evalAsString() if p else default
 
 
+def _convert(node) -> bool:
+    p = node.parm("convert")
+    return bool(p.eval()) if p else True
+
+
 def jbeam_import(node: hou.Node, geo: hou.Geometry) -> None:
     path = _parm(node, "file")
     if not path:
         raise hou.NodeError("set the 'file' parameter to a .jbeam path")
-    jbeam_to_geo(geo, path, part=_parm(node, "part") or None)
+    jbeam_to_geo(geo, path, part=_parm(node, "part") or None,
+                 convert=_convert(node))
 
 
 def jbeam_export(node: hou.Geometry or hou.Node, geo=None) -> None:
@@ -43,18 +49,20 @@ def jbeam_export(node: hou.Geometry or hou.Node, geo=None) -> None:
         raise hou.NodeError("set the 'file' parameter to an output path")
     geo_to_jbeam(geo, path,
                  part_name=_parm(node, "name") or "part",
-                 template_path=_parm(node, "templ") or None)
+                 template_path=_parm(node, "templ") or None,
+                 convert=_convert(node))
 
 
 def dae_import(node: hou.Node, geo: hou.Geometry) -> None:
     path = _parm(node, "file")
     if not path:
         raise hou.NodeError("set the 'file' parameter to a .dae path")
-    dae_to_geo(geo, path)
+    dae_to_geo(geo, path, convert=_convert(node))
 
 
 def dae_export(node: hou.Node, geo: hou.Geometry) -> None:
     path = _parm(node, "file")
     if not path:
         raise hou.NodeError("set the 'file' parameter to an output path")
-    geo_to_dae(geo, path, name=_parm(node, "name") or "mesh")
+    geo_to_dae(geo, path, name=_parm(node, "name") or "mesh",
+               convert=_convert(node))
