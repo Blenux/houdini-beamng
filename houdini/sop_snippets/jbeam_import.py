@@ -1,3 +1,4 @@
 import beamng_houdini.sops as bs
 
-bs.jbeam_import(node, geo)
+geo = hou.pwd().geometry()
+bs.jbeam_import(hou.pwd(), geo)

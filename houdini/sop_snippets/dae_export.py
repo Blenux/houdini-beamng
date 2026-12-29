@@ -1,3 +1,4 @@
 import beamng_houdini.sops as bs
 
-bs.dae_export(node, geo)
+geo = hou.pwd().geometry()
+bs.dae_export(hou.pwd(), geo)
