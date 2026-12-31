@@ -94,4 +94,10 @@ make_hda("jbeam_beams", "JBeam Auto Beams", "auto_beams",
           hou.StringParmTemplate("bng_deformgroup", "Deform Group", 1)],
          1, 1)
 
+make_hda("jbeam_triangulate", "JBeam Auto Triangles", "auto_triangles",
+         [hou.StringParmTemplate("bng_layerattr", "Layer Attribute", 1,
+                                 default_value=("layer",)),
+          hou.ToggleParmTemplate("caps", "End Caps", default_value=True)],
+         1, 1)
+
 print("done")
