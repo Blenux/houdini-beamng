@@ -99,3 +99,49 @@ def export_dae(path: str | None = None):
     bh.geo_to_dae(geo, path, name=os.path.splitext(
         os.path.basename(path))[0])
     hou.ui.displayMessage(f"wrote {path}")
+
+
+def _sop_context():
+    """Current network if it takes SOPs, else a new geo node at /obj."""
+    pane = (hou.ui.paneTabOfType(hou.paneTabType.NetworkEditor)
+            if hasattr(hou, "ui") else None)
+    net = pane.pwd() if pane else None
+    if net and net.childTypeCategory() == hou.sopNodeTypeCategory():
+        return net
+    return _new_geo_node("beamng_part")
+
+
+def create_sop(type_name: str, node_name: str | None = None):
+    """Insert a beamng::* generator SOP at the current context.
+
+    Inside a geometry network: creates the node and wires it after the
+    display node. At /obj: makes a fresh geo node first.
+    """
+    net = _sop_context()
+    sop = net.createNode(f"beamng::{type_name}::1.0",
+                         node_name or type_name)
+    if net.type().name() != "geo":
+        disp = net.displayNode()
+        if disp and disp != sop:
+            sop.setFirstInput(disp)
+            disp.setDisplayFlag(False)
+    sop.setDisplayFlag(True)
+    sop.setRenderFlag(True)
+    sop.moveToGoodPosition()
+    return sop
+
+
+def gen_beams():
+    return create_sop("jbeam_beams")
+
+
+def gen_triangles():
+    return create_sop("jbeam_triangulate")
+
+
+def new_export_jbeam():
+    return create_sop("jbeam_export")
+
+
+def new_export_dae():
+    return create_sop("dae_export")
