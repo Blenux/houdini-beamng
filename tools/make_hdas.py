@@ -80,4 +80,18 @@ make_hda("dae_export", "BeamNG DAE Export", "dae_export",
           conv()],
          1, 1)
 
+float_parm = lambda name, label, dv: hou.FloatParmTemplate(
+    name, label, 1, default_value=(dv,))
+
+make_hda("jbeam_beams", "JBeam Auto Beams", "auto_beams",
+         [hou.IntParmTemplate("k", "Neighbors per node", 1,
+                              default_value=(4,), min=1, max=16),
+          float_parm("maxdist", "Max distance (0 = unlimited)", 0.0),
+          float_parm("beamSpring", "Beam Spring", 4300000.0),
+          float_parm("beamDamp", "Beam Damp", 580.0),
+          float_parm("beamDeform", "Beam Deform", 190000.0),
+          float_parm("beamStrength", "Beam Strength", 280000.0),
+          hou.StringParmTemplate("bng_deformgroup", "Deform Group", 1)],
+         1, 1)
+
 print("done")

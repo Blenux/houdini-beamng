@@ -59,10 +59,11 @@ via the package's `HOUDINI_PATH`):
 | `beamng::jbeam_export` | geometry -> `.jbeam` (optional `bng_templ` keeps information/slots/flexbodies) |
 | `beamng::dae_import`   | `.dae` -> polygons + `N`, `uv`, `shop_materialpath` |
 | `beamng::dae_export`   | polygons -> `.dae` |
+| `beamng::jbeam_beams`  | generates beam edges between points (k-NN + max distance, deduped, never duplicates existing beams); `beamSpring`/`beamDamp`/`beamDeform`/`beamStrength`/`bng_deformgroup` parms are stamped onto the new beams |
 
-All four expose a file-browser `bng_file` parm and a `bng_convert`
-toggle (BeamNG Z-up/-Y-forward <-> Houdini Y-up/+Z-forward, on by
-default). Exports write on cook. Rebuild with
+All five expose a file-browser `bng_file` parm (the file tools) and a
+`bng_convert` toggle (BeamNG Z-up/-Y-forward <-> Houdini Y-up/+Z-forward,
+on by default). Exports write on cook. Rebuild with
 `hython tools/make_hdas.py`.
 
 Or call the API directly from hython / the Python shell:
