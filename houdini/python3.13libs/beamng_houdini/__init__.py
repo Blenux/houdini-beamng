@@ -104,41 +104,50 @@ def geo_to_dae(geo: hou.Geometry, path: str, name: str = "mesh",
 
 def jgeo_to_geo(geo: hou.Geometry, jg: JbeamGeo,
                 convert: bool = True) -> None:
-    """Populate a hou.Geometry from a JbeamGeo.
+    """Append a JbeamGeo into a hou.Geometry.
+
+    Merge-aware: safe to call repeatedly for multi-part files - point
+    indices are offset by the existing point count and attributes are
+    tail-filled rather than recreated.
 
     Uses only bulk APIs - every per-element write invalidates existing
     element handles on a standalone hou.Geometry.
     """
-    import json as _json
-
     xform = bng_to_hou if convert else (lambda p: p)
+
+    pt0 = len(geo.points())
+    prim0 = len(geo.prims())
     for pos in jg.points:
         pt = geo.createPoint()
         pt.setPosition(hou.Vector3(*xform(pos)))
-    geo.addAttrib(hou.attribType.Point, NODE_NAME_ATTR, "")
-    geo.setPointStringAttribValues(NODE_NAME_ATTR, list(jg.node_names))
-    for key, vals in jg.node_attrs.items():
-        _bulk_attr(geo, hou.attribType.Point, f"jbeam_{key}", vals,
-                   len(jg.points))
 
-    # topology last-created wins no handles: build everything, then bulk
-    # set attributes by index
+    if not geo.findPointAttrib(NODE_NAME_ATTR):
+        geo.addAttrib(hou.attribType.Point, NODE_NAME_ATTR, "")
+    names = list(geo.pointStringAttribValues(NODE_NAME_ATTR))
+    names[pt0:] = list(jg.node_names)
+    geo.setPointStringAttribValues(NODE_NAME_ATTR, names)
+    for key, vals in jg.node_attrs.items():
+        _tail_attr(geo, hou.attribType.Point, f"jbeam_{key}", vals, pt0)
+
     n_beams = len(jg.beams)
     pts = geo.points()
     for spec in list(jg.beams) + list(jg.tris):
         prim = geo.createPolygon()
         for vi in spec:
-            prim.addVertex(pts[vi])
+            prim.addVertex(pts[vi + pt0])
         if len(spec) == 2:
             prim.setIsClosed(False)
 
-    n_total = n_beams + len(jg.tris)
     types = (["beam"] * n_beams +
              ["quad" if len(t) == 4 else "tri" for t in jg.tris])
-    geo.addAttrib(hou.attribType.Prim, "jb_type", "")
-    geo.setPrimStringAttribValues("jb_type", types)
+    if not geo.findPrimAttrib("jb_type"):
+        geo.addAttrib(hou.attribType.Prim, "jb_type", "")
+    type_vals = list(geo.primStringAttribValues("jb_type"))
+    type_vals[prim0:] = types
+    geo.setPrimStringAttribValues("jb_type", type_vals)
 
     # merge beam/face attrs into prim-length lists (missing = default)
+    n_new = len(geo.prims()) - prim0
     merged: dict[str, list] = {}
     for k, vals in jg.beam_attrs.items():
         merged[k] = list(vals) + [None] * len(jg.tris)
@@ -146,39 +155,53 @@ def jgeo_to_geo(geo: hou.Geometry, jg: JbeamGeo,
         merged.setdefault(k, [None] * n_beams)
         merged[k] = merged[k][:n_beams] + list(vals)
     for k, vals in merged.items():
-        _bulk_attr(geo, hou.attribType.Prim, f"jbeam_{k}",
-                   vals[:n_total], n_total)
+        _tail_attr(geo, hou.attribType.Prim, f"jbeam_{k}",
+                   vals[:n_new], prim0)
 
 
-def _bulk_attr(geo, atype, name, vals, count):
-    """Create an attribute and set it via the bulk API (no element
-    handles, which go stale on every write)."""
+def _prep_vals(vals, numeric):
     import json as _json
+    if numeric:
+        return [float(v) if isinstance(v, (int, float))
+                and not isinstance(v, bool) else 0.0 for v in vals]
+    return ["" if v is None else
+            (_json.dumps(v) if isinstance(v, (list, tuple, dict))
+             else str(v)) for v in vals]
+
+
+def _tail_attr(geo, atype, name, vals, start):
+    """Write ``vals`` into attribute slots [start:start+len(vals)] via
+    bulk APIs, creating the attribute if missing. Existing element
+    values are preserved - safe for multi-part merges."""
     import re as _re
     name = _re.sub(r"[^A-Za-z0-9_]", "_", name)
     numeric = all(isinstance(v, (int, float)) and not isinstance(v, bool)
                   or v is None for v in vals)
-    geo.addAttrib(atype, name, 0.0 if numeric else "")
-    if numeric:
-        out = [float(v) if isinstance(v, (int, float))
-               and not isinstance(v, bool) else 0.0 for v in vals]
-    else:
-        out = ["" if v is None else
-               (_json.dumps(v) if isinstance(v, (list, tuple, dict))
-                else str(v)) for v in vals]
-    out += [0.0 if numeric else ""] * (count - len(out))
-    setter = {
+
+    find = {hou.attribType.Point: geo.findPointAttrib,
+            hou.attribType.Prim: geo.findPrimAttrib}[atype]
+    attr = find(name)
+    if attr is None:
+        geo.addAttrib(atype, name, 0.0 if numeric else "")
+        attr = find(name)
+    if attr.dataType() == hou.attribData.String:
+        numeric = False
+
+    getters = {
+        (hou.attribType.Point, True): geo.pointFloatAttribValues,
+        (hou.attribType.Point, False): geo.pointStringAttribValues,
+        (hou.attribType.Prim, True): geo.primFloatAttribValues,
+        (hou.attribType.Prim, False): geo.primStringAttribValues,
+    }
+    setters = {
         (hou.attribType.Point, True): geo.setPointFloatAttribValues,
         (hou.attribType.Point, False): geo.setPointStringAttribValues,
         (hou.attribType.Prim, True): geo.setPrimFloatAttribValues,
         (hou.attribType.Prim, False): geo.setPrimStringAttribValues,
-        (hou.attribType.Global, True): None,
-        (hou.attribType.Global, False): None,
-    }[(atype, numeric)]
-    if atype == hou.attribType.Global:
-        geo.setGlobalAttribValue(name, out[0])
-    else:
-        setter(name, out)
+    }
+    cur = list(getters[(atype, numeric)](name))
+    cur[start:start + len(vals)] = _prep_vals(vals, numeric)
+    setters[(atype, numeric)](name, cur)
 
 
 def jbeam_to_geo(geo: hou.Geometry, path: str,
