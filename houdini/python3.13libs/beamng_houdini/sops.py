@@ -128,11 +128,13 @@ def nodes_from_mesh(node: hou.Node, geo: hou.Geometry) -> None:
     the exact pair of their source (f3l -> f3r).
     """
     import numpy as np
-    from beamng_core.nodesample import farthest_point_sample, name_nodes
+    from beamng_core.nodesample import (assign_layers,
+                                        farthest_point_sample, name_nodes)
 
     count = int(_fparm(node, "count", 50))
     prefix = _parm(node, "prefix") or "n"
     mirror = bool(int(_fparm(node, "mirror", 1)))
+    dolayers = bool(int(_fparm(node, "layers", 1)))
 
     src = geo.points()
     positions = np.array([tuple(p.position()) for p in src],
@@ -179,13 +181,23 @@ def nodes_from_mesh(node: hou.Node, geo: hou.Geometry) -> None:
                         else stem + "1" + side
                 chosen_names[key] = cand
 
+    layers = {}
+    if dolayers:
+        keys = list(chosen_pos)
+        allpos = np.array([chosen_pos[k] for k in keys])
+        lmap = assign_layers(allpos, list(range(len(keys))))
+        layers = {keys[i]: lmap[i] for i in lmap}
+
     geo.clear()
     name_attr = geo.addAttrib(hou.attribType.Point, "jbeam_name", "")
+    layer_attr = geo.addAttrib(hou.attribType.Point, "layer", 0)
     for key, pos in chosen_pos.items():
         pt = geo.createPoint()
         pt.setPosition(hou.Vector3(float(pos[0]), float(pos[1]),
                                    float(pos[2])))
         pt.setAttribValue(name_attr, chosen_names[key])
+        if key in layers:
+            pt.setAttribValue(layer_attr, layers[key])
 
 
 def validate_jbeam_geo(node: hou.Node, geo: hou.Geometry) -> None:
