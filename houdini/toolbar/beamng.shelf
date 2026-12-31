@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <shelfDocument>
-  <!-- BeamNG workflow shelves: Import / Generate / Export -->
+  <!-- BeamNG shelf: import -> generate -> export, in workflow order -->
 
   <tool name="beamng_import_jbeam" label="JBeam Import" icon="SOP_file">
     <script scriptType="python"><![CDATA[import beamng_houdini.gui as bg
@@ -45,14 +45,8 @@ bg.new_export_dae()]]></script>
   <toolshelf name="beamng" label="BeamNG">
     <memberTool name="beamng_import_jbeam"/>
     <memberTool name="beamng_import_dae"/>
-  </toolshelf>
-
-  <toolshelf name="beamng_generate" label="BeamNG Generate">
     <memberTool name="beamng_gen_beams"/>
     <memberTool name="beamng_gen_triangles"/>
-  </toolshelf>
-
-  <toolshelf name="beamng_export" label="BeamNG Export">
     <memberTool name="beamng_export_jbeam"/>
     <memberTool name="beamng_export_dae"/>
     <memberTool name="beamng_export_jbeam_node"/>
