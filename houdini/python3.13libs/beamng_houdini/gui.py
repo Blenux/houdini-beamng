@@ -60,40 +60,52 @@ def _node_safe(name: str) -> str:
     return out
 
 
-def build_submesh_network(sop):
-    """Split the imported geometry into one blast node per submesh
-    (Blender outliner-object style), merged back together. Every prim
-    keeps its `name` attribute, so the merge output still exports as
-    separate submeshes."""
-    geo_node = sop.parent()
-    names = sorted({n for n in
-                    sop.geometry().primStringAttribValues("name") if n})
-    if len(names) <= 1:
-        return
-    merge = geo_node.createNode("merge", "all_submeshes")
-    for i, mname in enumerate(names):
-        blast = geo_node.createNode("blast", _node_safe(mname))
-        blast.parm("group").set("@name=%s" % mname)
-        blast.parm("grouptype").set("prims")
-        blast.parm("negate").set(True)
-        blast.setInput(0, sop)
-        merge.setInput(i, blast)
-    merge.setDisplayFlag(True)
-    merge.setRenderFlag(True)
-    geo_node.layoutChildren()
-
-
 def import_dae(path: str | None = None):
     path = path or _pick_file("*.dae *.cdae", "Import BeamNG DAE")
     if not path:
         return
     name = os.path.splitext(os.path.basename(path))[0]
-    geo = _new_geo_node(name + "_mesh")
-    sop = geo.createNode("beamng::dae_import::1.0", "dae_import")
+
+    subnet = hou.node("/obj").createNode("subnet", _node_safe(name))
+    for ch in subnet.children():
+        ch.destroy()
+
+    src = subnet.createNode("geo", "_src")
+    for ch in src.children():
+        ch.destroy()
+    sop = src.createNode("beamng::dae_import::1.0", "dae_import")
     sop.parm("bng_file").set(path)
-    geo.setDisplayFlag(True)
+    sop.setDisplayFlag(True)
+    sop.setRenderFlag(True)
     _cook_or_report(sop)
-    build_submesh_network(sop)
+    src.setDisplayFlag(False)
+
+    names = sorted({n for n in
+                    sop.geometry().primStringAttribValues("name") if n})
+    if len(names) <= 1:
+        src.setDisplayFlag(True)
+        subnet.moveToGoodPosition()
+        return sop
+
+    for mname in names:
+        blast = src.createNode("blast", "split_" + _node_safe(mname))
+        blast.parm("group").set("@name=%s" % mname)
+        blast.parm("grouptype").set("prims")
+        blast.parm("negate").set(True)
+        blast.setInput(0, sop)
+
+        part = subnet.createNode("geo", _node_safe(mname))
+        for ch in part.children():
+            ch.destroy()
+        om = part.createNode("object_merge", mname[:20])
+        om.parm("objpath1").set(blast.path())
+        om.parm("xformtype").set(0)
+        om.setDisplayFlag(True)
+        om.setRenderFlag(True)
+        part.setDisplayFlag(True)
+
+    subnet.layoutChildren()
+    subnet.moveToGoodPosition()
     return sop
 
 
