@@ -29,6 +29,12 @@ BINARY = os.path.join(GAME, "BinLinux/BeamNG.drive.x64")
 USERPATH = "/home/juso3d/.local/share/BeamNG/BeamNG.drive/current"
 
 HARNESS_LUA_TEMPLATE = r"""
+-- the modmanager scan only runs when the UI reports ready, which never
+-- happens in a headless direct-level launch - mount the test zip
+-- straight into the VFS instead, no mod-activation state involved
+if FS:fileExists('/mods/bngtest.zip') then
+  print('HARNESS mounting test zip: ' .. tostring(FS:mount('/mods/bngtest.zip')))
+end
 core_jobsystem.create(function(job)
   local function emit(tbl)
     print('HARNESS_RESULT ' .. jsonEncode(tbl))
@@ -114,9 +120,11 @@ def build_harness_lua(model: str, duration: float, settle: float,
 
 def run_test(model: str, vehicle_dir: str | None = None,
              duration: float = 5.0, settle: float = 4.0,
-             timeout: float = 240.0) -> dict:
+             timeout: float = 240.0, keep_mod: bool = False) -> dict:
+    installed = False
     if vehicle_dir:
         install_mod(vehicle_dir, model)
+        installed = True
 
     harness = build_harness_lua(model, duration, settle, 50.0)
 
@@ -156,6 +164,9 @@ def run_test(model: str, vehicle_dir: str | None = None,
             except subprocess.TimeoutExpired:
                 proc.kill()
 
+    if installed and not keep_mod and os.path.exists(MOD_ZIP):
+        os.unlink(MOD_ZIP)
+
     if result is None:
         return {"ok": False, "error": "timeout waiting for result", "log": log}
 
@@ -176,8 +187,11 @@ def main() -> int:
     ap.add_argument("--model", required=True)
     ap.add_argument("--vehicle-dir")
     ap.add_argument("--duration", type=float, default=5.0)
+    ap.add_argument("--keep-mod", action="store_true",
+                    help="keep the test zip in the userpath mods folder")
     args = ap.parse_args()
-    res = run_test(args.model, args.vehicle_dir, duration=args.duration)
+    res = run_test(args.model, args.vehicle_dir, duration=args.duration,
+                   keep_mod=args.keep_mod)
     print(json.dumps(res, indent=2)[:2000])
     return 0 if res.get("ok") else 1
 
