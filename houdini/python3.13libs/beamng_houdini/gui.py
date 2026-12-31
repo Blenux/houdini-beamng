@@ -29,6 +29,15 @@ def _new_geo_node(label: str):
     return node
 
 
+def _cook_or_report(sop):
+    try:
+        sop.cook()
+    except hou.OperationFailed:
+        details = "".join(sop.errors() + sop.warnings())
+        raise hou.Error(
+            "%s failed to cook:\n%s" % (sop.path(), details or "(no details)"))
+
+
 def import_jbeam(path: str | None = None):
     path = path or _pick_file("*.jbeam", "Import JBeam")
     if not path:
@@ -40,7 +49,7 @@ def import_jbeam(path: str | None = None):
     sop.setDisplayFlag(True)
     sop.setRenderFlag(True)
     geo.setDisplayFlag(True)
-    sop.cook()
+    _cook_or_report(sop)
     return sop
 
 
@@ -55,7 +64,7 @@ def import_dae(path: str | None = None):
     sop.setDisplayFlag(True)
     sop.setRenderFlag(True)
     geo.setDisplayFlag(True)
-    sop.cook()
+    _cook_or_report(sop)
     return sop
 
 
