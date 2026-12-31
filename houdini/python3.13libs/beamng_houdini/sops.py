@@ -115,3 +115,89 @@ def auto_triangles(node: hou.Node, geo: hou.Geometry) -> None:
     if not geo.findPrimAttrib("jb_type"):
         geo.addAttrib(hou.attribType.Prim, "jb_type", "")
     geo.setPrimStringAttribValues("jb_type", type_vals)
+
+
+def _fparm(node, name: str, default: float) -> float:
+    p = node.parm(name)
+    return float(p.eval()) if p else default
+
+
+def auto_beams(node: hou.Node, geo: hou.Geometry) -> None:
+    """Generate beam edges between points (jbeam_import output or any
+    named-point geometry). Existing 2-vertex prims are never duplicated.
+
+    Parms: k (int), maxdist (float, <=0 = unlimited), plus beam property
+    floats beamSpring/beamDamp/beamDeform/beamStrength and string
+    deformGroup - written as jbeam_* prim attrs for jbeam_export.
+    """
+    from beamng_core.beams import knn_beams
+    import math
+
+    k = int(_fparm(node, "k", 4))
+    maxdist = _fparm(node, "maxdist", 0.0)
+    md = maxdist if maxdist > 0 else math.inf
+
+    pts = geo.points()
+    positions = [tuple(p.position()) for p in pts]
+    pt_index = {p: i for i, p in enumerate(pts)}
+    existing = set()
+    for prim in geo.prims():
+        v = prim.vertices()
+        if len(v) == 2:
+            existing.add(frozenset((pt_index[v[0].point()],
+                                    pt_index[v[1].point()])))
+
+    new = knn_beams(positions, k=k, max_dist=md, existing=existing)
+    if not new:
+        return
+
+    # prim handles stale on every createPolygon: build topology first,
+    # write all attributes via bulk APIs afterwards
+    for a, b in new:
+        prim = geo.createPolygon()
+        prim.addVertex(pts[a])
+        prim.addVertex(pts[b])
+        prim.setIsClosed(False)
+
+    # bulk getters already return values for the new prims (defaults);
+    # fill the tail rather than appending
+    n_prev = len(geo.prims()) - len(new)
+    type_vals = (list(geo.primStringAttribValues("jb_type"))
+                 if geo.findPrimAttrib("jb_type") else
+                 ["tri"] * len(geo.prims()))
+    type_vals[n_prev:] = ["beam"] * len(new)
+    if not geo.findPrimAttrib("jb_type"):
+        geo.addAttrib(hou.attribType.Prim, "jb_type", "")
+    geo.setPrimStringAttribValues("jb_type", type_vals)
+
+    for pname, aname in (("beamSpring", "jbeam_beamSpring"),
+                         ("beamDamp", "jbeam_beamDamp"),
+                         ("beamDeform", "jbeam_beamDeform"),
+                         ("beamStrength", "jbeam_beamStrength")):
+        p = node.parm(pname)
+        if p is None:
+            continue
+        val = float(p.eval())
+        attr = geo.findPrimAttrib(aname)
+        if attr is not None and attr.dataType() == hou.attribData.String:
+            # imported prop contains non-numeric text (e.g. FLT_MAX)
+            prior = list(geo.primStringAttribValues(aname))
+            prior[n_prev:] = [str(val)] * len(new)
+            geo.setPrimStringAttribValues(aname, prior)
+            continue
+        if attr is None:
+            geo.addAttrib(hou.attribType.Prim, aname, 0.0)
+        prior = list(geo.primFloatAttribValues(aname))
+        prior[n_prev:] = [val] * len(new)
+        geo.setPrimFloatAttribValues(aname, prior)
+
+    dg = _parm(node, "deformGroup", "bng_deformgroup")
+    if dg:
+        aname = "jbeam_deformGroup"
+        prior = (list(geo.primStringAttribValues(aname))
+                 if geo.findPrimAttrib(aname) else
+                 [""] * len(geo.prims()))
+        prior[n_prev:] = [dg] * len(new)
+        if not geo.findPrimAttrib(aname):
+            geo.addAttrib(hou.attribType.Prim, aname, "")
+        geo.setPrimStringAttribValues(aname, prior)
