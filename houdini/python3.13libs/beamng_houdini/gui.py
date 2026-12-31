@@ -212,7 +212,7 @@ def create_sop(type_name: str, node_name: str | None = None):
     net = _sop_context()
     sop = net.createNode(f"beamng::{type_name}::1.0",
                          node_name or type_name)
-    if net.type().name() != "geo":
+    if net.type().name() == "geo":
         disp = net.displayNode()
         if disp and disp != sop:
             sop.setFirstInput(disp)
@@ -233,6 +233,29 @@ def gen_triangles():
 
 def gen_validate():
     return create_sop("jbeam_validate")
+
+
+def gen_frommesh():
+    return create_sop("jbeam_from_mesh")
+
+
+def mesh_to_jbeam_chain():
+    """One-click mesh->jbeam skeleton chain after the display node:
+    nodes from mesh -> auto beams -> validate, wired and displayed."""
+    net = _sop_context()
+    disp = net.displayNode() if net.type().name() == "geo" else None
+    nodes = net.createNode("beamng::jbeam_from_mesh::1.0", "jnodes")
+    beams = net.createNode("beamng::jbeam_beams::1.0", "jbeams")
+    val = net.createNode("beamng::jbeam_validate::1.0", "jvalidate")
+    if disp and disp not in (nodes, beams, val):
+        nodes.setFirstInput(disp)
+        disp.setDisplayFlag(False)
+    beams.setFirstInput(nodes)
+    val.setFirstInput(beams)
+    val.setDisplayFlag(True)
+    val.setRenderFlag(True)
+    net.layoutChildren()
+    return val
 
 
 def new_export_jbeam():
