@@ -246,12 +246,14 @@ def mesh_to_jbeam_chain():
     disp = net.displayNode() if net.type().name() == "geo" else None
     nodes = net.createNode("beamng::jbeam_from_mesh::1.0", "jnodes")
     beams = net.createNode("beamng::jbeam_beams::1.0", "jbeams")
+    tris = net.createNode("beamng::jbeam_triangulate::1.0", "jtris")
     val = net.createNode("beamng::jbeam_validate::1.0", "jvalidate")
-    if disp and disp not in (nodes, beams, val):
+    if disp and disp not in (nodes, beams, tris, val):
         nodes.setFirstInput(disp)
         disp.setDisplayFlag(False)
     beams.setFirstInput(nodes)
-    val.setFirstInput(beams)
+    tris.setFirstInput(beams)
+    val.setFirstInput(tris)
     val.setDisplayFlag(True)
     val.setRenderFlag(True)
     net.layoutChildren()

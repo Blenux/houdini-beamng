@@ -42,6 +42,28 @@ def farthest_point_sample(points: np.ndarray, count: int) -> list[int]:
     return chosen
 
 
+def assign_layers(points: np.ndarray, indices: list[int],
+                  axis: int = 2, gap_ratio: float = 0.03) -> dict[int, int]:
+    """Cluster sampled nodes into ring layers along the vehicle forward
+    axis. Sorted positions are split wherever the gap to the next node
+    exceeds ``gap_ratio`` of the total axis length; each segment is one
+    layer cross-section, numbered front-to-back 0, 1, 2, ..."""
+    if not indices:
+        return {}
+    coords = sorted((float(points[i][axis]), i) for i in indices)
+    span = coords[-1][0] - coords[0][0]
+    gap = max(span * gap_ratio, 1e-6)
+    layers: dict[int, int] = {}
+    layer = 0
+    prev = coords[0][0]
+    for c, i in coords:
+        if c - prev > gap:
+            layer += 1
+        layers[i] = layer
+        prev = c
+    return layers
+
+
 def side_of(x: float, tol: float = 1e-4) -> str:
     """BeamNG side letter: +X is left, -X right, centerline none."""
     if x > tol:

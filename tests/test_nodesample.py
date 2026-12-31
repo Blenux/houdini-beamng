@@ -1,7 +1,8 @@
 import numpy as np
 import pytest
 
-from beamng_core.nodesample import farthest_point_sample, name_nodes, side_of
+from beamng_core.nodesample import (assign_layers, farthest_point_sample,
+                                    name_nodes, side_of)
 
 
 def sphere_mesh(n=2000):
@@ -54,3 +55,24 @@ def test_counters_independent_per_side():
     assert names[0] == "n1l"
     assert names[1] == "n2l"
     assert names[2] == "n1r"
+
+
+def test_layers_split_on_gaps():
+    # two clusters along z: ring at z=0-ish and ring at z=2-ish
+    pts = np.array([[0, 0, 0.0], [1, 0, 0.05], [-1, 0, -0.05],
+                    [0, 0, 2.0], [1, 0, 2.05], [-1, 0, 1.95]])
+    layers = assign_layers(pts, list(range(6)))
+    assert len(set(layers.values())) == 2
+    assert layers[0] == layers[1] == layers[2]
+    assert layers[3] == layers[4] == layers[5]
+    assert layers[0] != layers[3]
+
+
+def test_layers_ordered_front_to_back():
+    pts = np.array([[0, 0, 0.0], [0, 0, 1.0], [0, 0, 2.0]])
+    layers = assign_layers(pts, [0, 1, 2])
+    assert layers[0] < layers[1] < layers[2]
+
+
+def test_layers_empty():
+    assert assign_layers(np.zeros((0, 3)), []) == {}
