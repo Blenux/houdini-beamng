@@ -69,3 +69,49 @@ def dae_export(node: hou.Node, geo: hou.Geometry) -> None:
         raise hou.NodeError("set the 'file' parameter to an output path")
     geo_to_dae(geo, path, name=_parm(node, "bng_name", "name") or "mesh",
                convert=_convert(node))
+
+
+def auto_triangles(node: hou.Node, geo: hou.Geometry) -> None:
+    """Generate collision triangles between node ring-layers.
+
+    Groups points by the integer ``layerattr`` point parm value
+    (default 'layer'), sorts the layer values, strip-triangulates
+    consecutive rings, and fans end caps. Parms: layerattr (string),
+    caps (toggle).
+    """
+    from beamng_core.triangles import triangulate_layers
+
+    aname = _parm(node, "bng_layerattr", "layerattr") or "layer"
+    caps_p = node.parm("caps") or node.parm("bng_caps")
+    caps = bool(caps_p.eval()) if caps_p else True
+
+    attr = geo.findPointAttrib(aname)
+    if attr is None:
+        raise hou.NodeError(
+            "need a '%s' integer point attribute grouping nodes into "
+            "ring layers" % aname)
+
+    pts = geo.points()
+    layers = {}
+    for i, pt in enumerate(pts):
+        layers.setdefault(int(pt.attribValue(attr)), []).append(i)
+    if len(layers) < 2:
+        raise hou.NodeError("need at least two '%s' values" % aname)
+    ordered = [layers[k] for k in sorted(layers)]
+
+    new = triangulate_layers(ordered, caps=caps)
+    if not new:
+        return
+    for tri in new:
+        prim = geo.createPolygon()
+        for i in tri:
+            prim.addVertex(pts[i])
+
+    n_prev = len(geo.prims()) - len(new)
+    type_vals = (list(geo.primStringAttribValues("jb_type"))
+                 if geo.findPrimAttrib("jb_type") else
+                 ["tri"] * len(geo.prims()))
+    type_vals[n_prev:] = ["tri"] * len(new)
+    if not geo.findPrimAttrib("jb_type"):
+        geo.addAttrib(hou.attribType.Prim, "jb_type", "")
+    geo.setPrimStringAttribValues("jb_type", type_vals)

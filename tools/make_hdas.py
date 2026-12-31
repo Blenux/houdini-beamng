@@ -80,4 +80,10 @@ make_hda("dae_export", "BeamNG DAE Export", "dae_export",
           conv()],
          1, 1)
 
+make_hda("jbeam_triangulate", "JBeam Auto Triangles", "auto_triangles",
+         [hou.StringParmTemplate("bng_layerattr", "Layer Attribute", 1,
+                                 default_value=("layer",)),
+          hou.ToggleParmTemplate("caps", "End Caps", default_value=True)],
+         1, 1)
+
 print("done")
