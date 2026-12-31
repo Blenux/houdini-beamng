@@ -14,13 +14,11 @@ import hou
 
 
 def _pick_file(pattern: str, title: str, save: bool = False) -> str | None:
-    if save:
-        return hou.ui.selectFile(
-            title=title, pattern=pattern,
-            file_type=hou.fileType.Write)
+    mode = (hou.fileChooserMode.ReadAndWrite if save
+            else hou.fileChooserMode.Read)
     return hou.ui.selectFile(
         title=title, pattern=pattern,
-        file_type=hou.fileType.Read)
+        file_type=hou.fileType.Any, chooser=mode)
 
 
 def _new_geo_node(label: str):
