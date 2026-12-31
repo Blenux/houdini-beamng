@@ -66,6 +66,7 @@ via the package's `HOUDINI_PATH`):
 | `beamng::jbeam_export` | geometry -> `.jbeam` (optional `bng_templ` keeps information/slots/flexbodies) |
 | `beamng::dae_import`   | `.dae`/`.cdae` -> polygons + `N`, `uv`, `shop_materialpath` |
 | `beamng::dae_export`   | polygons -> `.dae` |
+| `beamng::jbeam_from_mesh` | sample jbeam nodes off flexbody mesh surfaces, mirrored BeamNG-style naming |
 | `beamng::jbeam_beams`  | generates beam edges between points (k-NN + max distance, deduped, never duplicates existing beams); `beamSpring`/`beamDamp`/`beamDeform`/`beamStrength`/`bng_deformgroup` parms are stamped onto the new beams |
 | `beamng::jbeam_triangulate` | generates collision triangles between node ring-layers: group points by an int `layer` attr, strips consecutive rings, optional end caps |
 

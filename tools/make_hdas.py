@@ -94,6 +94,15 @@ make_hda("jbeam_beams", "JBeam Auto Beams", "auto_beams",
           hou.StringParmTemplate("bng_deformgroup", "Deform Group", 1)],
          1, 1)
 
+make_hda("jbeam_from_mesh", "JBeam Nodes from Mesh", "nodes_from_mesh",
+         [hou.IntParmTemplate("count", "Node Count", 1,
+                              default_value=(50,), min=2, max=2000),
+          hou.StringParmTemplate("prefix", "Name Prefix", 1,
+                                 default_value=("n",)),
+          hou.ToggleParmTemplate("mirror", "Mirror across X",
+                                 default_value=True)],
+         1, 1)
+
 make_hda("jbeam_validate", "JBeam Validate", "validate_jbeam_geo",
          [], 1, 1)
 

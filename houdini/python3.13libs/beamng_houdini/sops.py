@@ -117,6 +117,77 @@ def auto_triangles(node: hou.Node, geo: hou.Geometry) -> None:
     geo.setPrimStringAttribValues("jb_type", type_vals)
 
 
+def nodes_from_mesh(node: hou.Node, geo: hou.Geometry) -> None:
+    """Sample jbeam nodes off mesh surface geometry (input 1). Output is
+    points only, at mesh vertex positions, named per BeamNG convention
+    (prefix + counter + l/r side letter). Feed into jbeam_beams /
+    jbeam_triangulate downstream.
+
+    Parms: count (int), prefix (string), mirror (toggle) - when on,
+    asymmetric samples get a mirrored counterpart across x=0 named as
+    the exact pair of their source (f3l -> f3r).
+    """
+    import numpy as np
+    from beamng_core.nodesample import farthest_point_sample, name_nodes
+
+    count = int(_fparm(node, "count", 50))
+    prefix = _parm(node, "prefix") or "n"
+    mirror = bool(int(_fparm(node, "mirror", 1)))
+
+    src = geo.points()
+    positions = np.array([tuple(p.position()) for p in src],
+                         dtype=np.float64)
+    if len(positions) == 0:
+        return
+    indices = farthest_point_sample(positions, count)
+    names = name_nodes(positions, indices, prefix)
+
+    chosen_pos = {i: positions[i] for i in indices}
+    chosen_names = dict(names)
+    if mirror:
+        tol = 1e-3
+        for i in indices:
+            x, y, z = positions[i]
+            if abs(x) < tol:
+                continue
+            mx = -x
+            if not any(abs(p[0] - mx) < tol and abs(p[1] - y) < tol
+                       and abs(p[2] - z) < tol for p in chosen_pos.values()):
+                key = ("mirror", i)
+                chosen_pos[key] = np.array([mx, y, z])
+                base = names[i]
+                if base.endswith("l"):
+                    cand = base[:-1] + "r"
+                elif base.endswith("r"):
+                    cand = base[:-1] + "l"
+                else:
+                    cand = base
+                # bump the counter until unique: the mirrored pair name
+                # may collide with an independently sampled node
+                used = set(chosen_names.values())
+                while cand in used:
+                    stem = cand[:-1] if cand[-1] in "lr" else cand
+                    side = cand[-1] if cand[-1] in "lr" else ""
+                    digits = ""
+                    for ch in reversed(stem):
+                        if ch.isdigit():
+                            digits = ch + digits
+                        else:
+                            break
+                    num = int(digits or 0) + 1
+                    cand = stem[:-len(digits)] + str(num) + side if digits \
+                        else stem + "1" + side
+                chosen_names[key] = cand
+
+    geo.clear()
+    name_attr = geo.addAttrib(hou.attribType.Point, "jbeam_name", "")
+    for key, pos in chosen_pos.items():
+        pt = geo.createPoint()
+        pt.setPosition(hou.Vector3(float(pos[0]), float(pos[1]),
+                                   float(pos[2])))
+        pt.setAttribValue(name_attr, chosen_names[key])
+
+
 def validate_jbeam_geo(node: hou.Node, geo: hou.Geometry) -> None:
     """Validate the input geometry as a jbeam structure. Passes geometry
     through unchanged; issues surface as node warnings and a

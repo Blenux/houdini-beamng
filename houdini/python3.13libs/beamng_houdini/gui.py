@@ -235,6 +235,10 @@ def gen_validate():
     return create_sop("jbeam_validate")
 
 
+def gen_frommesh():
+    return create_sop("jbeam_from_mesh")
+
+
 def new_export_jbeam():
     return create_sop("jbeam_export")
 
