@@ -141,17 +141,56 @@ def export_jbeam(path: str | None = None):
     hou.ui.displayMessage(f"wrote {path}")
 
 
+def _node_geometry(node):
+    if node.type().name() == "geo":
+        child = node.displayNode()
+        if child is None:
+            raise hou.Error(f"{node.path()} has no display node")
+        return child.geometry()
+    return node.geometry()
+
+
+def _collect_export_geometries():
+    """Geometries to export from the selection. Selecting a subnet (as
+    created by DAE Import) collects every part object inside it, so
+    edits made inside the individual parts are included; the hidden
+    _src object is skipped since the parts already cover its split
+    branches. Multiple selected objects are all collected."""
+    sel = hou.selectedNodes()
+    if not sel:
+        raise hou.Error("select a node to export")
+    geos = []
+    for node in sel:
+        if node.type().name() == "subnet":
+            parts = [c for c in node.children()
+                     if c.type().name() == "geo" and c.name() != "_src"]
+            if not parts:
+                parts = [c for c in node.children()
+                         if c.type().name() == "geo"]
+            if not parts:
+                raise hou.Error(f"{node.path()} contains no geo objects")
+            for part in sorted(parts, key=lambda n: n.name()):
+                geos.append(_node_geometry(part))
+        else:
+            geos.append(_node_geometry(node))
+    return geos
+
+
 def export_dae(path: str | None = None):
-    geo = _selected_geometry()
+    geos = _collect_export_geometries()
     path = path or _pick_file("*.dae", "Export BeamNG DAE", save=True)
     if not path:
         return
     if not path.endswith(".dae"):
         path += ".dae"
     import beamng_houdini as bh
-    bh.geo_to_dae(geo, path, name=os.path.splitext(
-        os.path.basename(path))[0])
-    hou.ui.displayMessage(f"wrote {path}")
+    from beamng_core.dae import dump as dae_dump
+    meshes = []
+    base = os.path.splitext(os.path.basename(path))[0]
+    for geo in geos:
+        meshes.extend(bh.geo_to_meshes(geo, name=base))
+    dae_dump(meshes, path)
+    hou.ui.displayMessage(f"wrote {len(meshes)} meshes to {path}")
 
 
 def _sop_context():
