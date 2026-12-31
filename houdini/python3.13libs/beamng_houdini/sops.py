@@ -135,6 +135,7 @@ def nodes_from_mesh(node: hou.Node, geo: hou.Geometry) -> None:
     prefix = _parm(node, "prefix") or "n"
     mirror = bool(int(_fparm(node, "mirror", 1)))
     dolayers = bool(int(_fparm(node, "layers", 1)))
+    zones = bool(int(_fparm(node, "zones", 1)))
 
     src = geo.points()
     positions = np.array([tuple(p.position()) for p in src],
@@ -142,7 +143,30 @@ def nodes_from_mesh(node: hou.Node, geo: hou.Geometry) -> None:
     if len(positions) == 0:
         return
     indices = farthest_point_sample(positions, count)
-    names = name_nodes(positions, indices, prefix)
+
+    def zone_of(z: float) -> str:
+        return "n"
+
+    if zones:
+        zs = [float(positions[i][2]) for i in indices]
+        zlo, zhi = min(zs), max(zs)
+        third = (zhi - zlo) / 3.0 or 1.0
+
+        # front of the car is +Z in houdini coords (beamng forward -Y)
+        def zone_of(z: float) -> str:
+            if z >= zhi - third:
+                return "f"
+            if z <= zlo + third:
+                return "r"
+            return "m"
+
+    names = {}
+    by_zone: dict[str, list[int]] = {}
+    for i in indices:
+        by_zone.setdefault(zone_of(float(positions[i][2]))
+                         if zones else prefix, []).append(i)
+    for zpre, group in by_zone.items():
+        names.update(name_nodes(positions, group, zpre))
 
     chosen_pos = {i: positions[i] for i in indices}
     chosen_names = dict(names)
