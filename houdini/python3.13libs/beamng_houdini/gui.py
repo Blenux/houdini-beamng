@@ -66,6 +66,12 @@ def import_dae(path: str | None = None):
         return
     name = os.path.splitext(os.path.basename(path))[0]
 
+    # NOTE: obj-level part objects give per-part visibility/editability but
+    # sacrifice the single merged stream: edits inside part objects do not
+    # flow back into _src, so whole-vehicle export currently misses them.
+    # Future better design: collect all subnet part objects at export time
+    # (or use a Houdini node gallery / python panel for Blender-outliner-
+    # style solo+hide UX that also drives export selection).
     subnet = hou.node("/obj").createNode("subnet", _node_safe(name))
     for ch in subnet.children():
         ch.destroy()
