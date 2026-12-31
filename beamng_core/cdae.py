@@ -215,12 +215,20 @@ def cdae_load(path: str) -> list[Mesh]:
     # center and bounds are single array objects in the msgpack stream
     for _ in range(2 + 2 + 1 + 1):
         cur.obj()
-    for _ in range(_SHAPE_VECTOR_COUNT):
-        _pack_vector(cur)
+    vectors = [_pack_vector(cur) for _ in range(_SHAPE_VECTOR_COUNT)]
+    # vectors[1] is the object table: 24 bytes per record
+    # <nameIndex, numMeshes, startMeshIndex, nodeIndex, nextSibling, firstDecal>
+    obj_records = []
+    _lv, _sv, objs_raw = vectors[1]
+    for i in range(len(objs_raw) // 24):
+        obj_records.append(struct.unpack_from("<6i", objs_raw, i * 24))
 
     name_count = cur.obj()
+    names = []
     for _ in range(name_count):
-        cur.obj()
+        n = cur.obj()
+        names.append(n.decode("utf-8", "replace")
+                     if isinstance(n, bytes) else str(n))
 
     total_meshes = cur.obj()
     meshes = [_read_mesh(cur) for _ in range(total_meshes)]
@@ -244,7 +252,13 @@ def cdae_load(path: str) -> list[Mesh]:
     for i, m in enumerate(meshes):
         if m is None or not m["verts"]:
             continue
-        mesh = Mesh(name=f"mesh{i}")
+        mname = f"mesh{i}"
+        for name_idx, num_meshes, start_mesh, *_ in obj_records:
+            if (num_meshes > 0 and 0 <= name_idx < len(names)
+                    and start_mesh <= i < start_mesh + num_meshes):
+                mname = names[name_idx]
+                break
+        mesh = Mesh(name=mname)
         mesh.points = m["verts"]
         mesh.normals = m["norms"]
         mesh.uvs = m["uvs"]
