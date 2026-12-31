@@ -102,6 +102,8 @@ make_hda("jbeam_from_mesh", "JBeam Nodes from Mesh", "nodes_from_mesh",
           hou.ToggleParmTemplate("mirror", "Mirror across X",
                                  default_value=True),
           hou.ToggleParmTemplate("layers", "Assign Ring Layers",
+                                 default_value=True),
+          hou.ToggleParmTemplate("zones", "Zone Prefixes (f/m/r)",
                                  default_value=True)],
          1, 1)
 
