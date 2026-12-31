@@ -93,3 +93,56 @@ def test_quads():
     assert "quads" in part.sections
     jg2 = part.to_geo()
     assert jg2.tris == [[0, 1, 2, 3]]
+
+
+def test_export_id_cols_have_colons():
+    """BeamNG resolves node references only when the header cell carries
+    the colon suffix (id1:/id2:) — regression test for spawn failure."""
+    geo = JbeamGeo(node_names=["a", "b"], points=[(0, 0, 0), (1, 0, 0)],
+                   beams=[[0, 1]])
+    part = JbeamPart.from_geo("t", geo)
+    assert part.sections["beams"][0] == ["id1:", "id2:"]
+    tri_geo = JbeamGeo(node_names=["a", "b", "c"],
+                       points=[(0, 0, 0), (1, 0, 0), (0, 1, 0)],
+                       tris=[[0, 1, 2]])
+    part = JbeamPart.from_geo("t", tri_geo)
+    assert part.sections["triangles"][0] == ["id1:", "id2:", "id3:"]
+
+
+def test_export_drops_degenerate_zero_columns():
+    """All-zero beamSpring/beamDamp columns are dropped rather than
+    overriding BeamNG defaults with literal zeros."""
+    geo = JbeamGeo(node_names=["a", "b"], points=[(0, 0, 0), (1, 0, 0)],
+                   beams=[[0, 1]],
+                   beam_attrs={"beamSpring": [0.0], "beamDamp": [0.0],
+                               "beamDeform": [8000.0]})
+    part = JbeamPart.from_geo("t", geo)
+    assert "beamSpring" not in part.sections["beams"][0]
+    assert "beamDamp" not in part.sections["beams"][0]
+    assert "beamDeform" in part.sections["beams"][0]
+
+
+def test_export_keeps_meaningful_zero_columns():
+    """dragCoef 0 is meaningful (no aero) and must survive export."""
+    geo = JbeamGeo(node_names=["a", "b", "c"],
+                   points=[(0, 0, 0), (1, 0, 0), (0, 1, 0)],
+                   tris=[[0, 1, 2]], tri_attrs={"dragCoef": [0]})
+    part = JbeamPart.from_geo("t", geo)
+    assert "dragCoef" in part.sections["triangles"][0]
+
+
+def test_export_injects_stock_section_defaults():
+    """Generated geometry gets stock-convention dict rows for unset
+    section properties; authored columns win over injection."""
+    geo = JbeamGeo(node_names=["a", "b"], points=[(0, 0, 0), (1, 0, 0)],
+                   beams=[[0, 1]],
+                   beam_attrs={"beamSpring": [900000.0]})
+    part = JbeamPart.from_geo("t", geo)
+    dicts = [r for r in part.sections["beams"][1:] if isinstance(r, dict)]
+    assert any(d.get("beamType") == "|NORMAL" for d in dicts)
+    assert any(d.get("beamPrecompression") == 1 for d in dicts)
+    assert "beamSpring" in part.sections["beams"][0]
+    nd = [r for r in part.sections["nodes"][1:] if isinstance(r, dict)]
+    assert any(d.get("nodeMaterial") == "|NM_METAL" for d in nd)
+    td = [r for r in part.sections["triangles"][1:] if isinstance(r, dict)] \
+        if "triangles" in part.sections else []

@@ -85,12 +85,12 @@ float_parm = lambda name, label, dv: hou.FloatParmTemplate(
 
 make_hda("jbeam_beams", "JBeam Auto Beams", "auto_beams",
          [hou.IntParmTemplate("k", "Neighbors per node", 1,
-                              default_value=(4,), min=1, max=16),
+                              default_value=(6,), min=1, max=16),
           float_parm("maxdist", "Max distance (0 = unlimited)", 0.0),
-          float_parm("beamSpring", "Beam Spring", 4300000.0),
-          float_parm("beamDamp", "Beam Damp", 580.0),
-          float_parm("beamDeform", "Beam Deform", 190000.0),
-          float_parm("beamStrength", "Beam Strength", 280000.0),
+          float_parm("beamSpring", "Beam Spring", 900000.0),
+          float_parm("beamDamp", "Beam Damp", 100.0),
+          float_parm("beamDeform", "Beam Deform", 12000.0),
+          float_parm("beamStrength", "Beam Strength", 60000.0),
           hou.StringParmTemplate("bng_deformgroup", "Deform Group", 1)],
          1, 1)
 

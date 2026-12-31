@@ -31,6 +31,22 @@ _NODE_ID_COLS = ("id", "posX", "posY", "posZ")
 _ELEM_ID_COLS = ("id1", "id2", "id3", "id4")
 
 
+# zero values in these columns are degenerate (a beam with literally no
+# stiffness/damping), so an all-zero column means "never authored" and is
+# dropped rather than overriding BeamNG defaults with zeros
+_ZERO_DEGENERATE_COLS = frozenset((
+    "beamSpring", "beamDamp", "beamDeform", "beamStrength",
+    "beamLimitSpring", "beamLimitDamp", "beamPrecompression",
+))
+
+
+def _column_all_zero(key: str, vals: list) -> bool:
+    if key not in _ZERO_DEGENERATE_COLS:
+        return False
+    return all(v is None or (isinstance(v, (int, float)) and v == 0)
+               for v in vals)
+
+
 def _expand_table(rows: list) -> tuple[list[str], list[dict]]:
     """Expand a jbeam table into (header, [{col: val, ...}, ...]).
 
@@ -209,11 +225,15 @@ class JbeamPart:
             node_header, node_recs, set(extra_node_cols))
 
         def elem_table(id_cols, elems, attrs):
+            attrs = {k: v for k, v in attrs.items()
+                     if not _column_all_zero(k, v)}
             recs = cls._scalar_attrs(attrs, len(elems))
             for r, idx in zip(recs, elems):
                 for c, ni in zip(id_cols, idx):
-                    r[c] = geo.node_names[ni]
-            header = list(id_cols) + sorted(
+                    r[c + ":"] = geo.node_names[ni]
+            # BeamNG requires the colon suffix on node-reference columns
+            # (id1:, id2:, ...) to resolve them to node ids.
+            header = [c + ":" for c in id_cols] + sorted(
                 k for k in attrs if k not in id_cols)
             return _build_table(header, recs, set(attrs))
 
@@ -228,6 +248,19 @@ class JbeamPart:
         if quads:
             sections["quads"] = elem_table(
                 ["id1", "id2", "id3", "id4"], quads, geo.tri_attrs)
+
+        # generated geometry gets stock-convention section defaults for
+        # anything not explicitly authored (dict rows, the stock idiom)
+        from .defaults import (NODE_DEFAULTS, BEAM_DEFAULTS,
+                               TRIANGLE_DEFAULTS, inject_section_defaults)
+        sections["nodes"] = inject_section_defaults(
+            sections["nodes"], NODE_DEFAULTS)
+        if "beams" in sections:
+            sections["beams"] = inject_section_defaults(
+                sections["beams"], BEAM_DEFAULTS)
+        if "triangles" in sections:
+            sections["triangles"] = inject_section_defaults(
+                sections["triangles"], TRIANGLE_DEFAULTS)
         return cls(name, sections)
 
 
