@@ -1,7 +1,7 @@
 # houdini-beamng
 
 BeamNG.drive tooling for Houdini: import/export `.jbeam` physics skeletons
-and `.dae` (COLLADA) flexbody meshes, edit them as native geometry, and
+and `.dae`/`.cdae` (COLLADA + cached-Collada) flexbody meshes, edit them as native geometry, and
 author jbeam procedurally with SOPs.
 
 ## Layout
@@ -31,6 +31,13 @@ It sets `PYTHONPATH` and `HOUDINI_PATH` so `import beamng_houdini` and
 `import beamng_core` work inside Houdini. Adjust `BEAMNG_HOUDINI` in the
 JSON if you move the repo.
 
+`.cdae` support needs `msgpack` (and `zstandard` for compressed bodies)
+in Houdini's python:
+
+```sh
+/opt/hfs22.0.508/bin/hython -m pip install --user msgpack zstandard
+```
+
 ## Usage
 
 ### Shelf (easiest)
@@ -57,7 +64,7 @@ via the package's `HOUDINI_PATH`):
 |---|---|
 | `beamng::jbeam_import` | `.jbeam` -> points/edges/faces + `jbeam_*` attrs |
 | `beamng::jbeam_export` | geometry -> `.jbeam` (optional `bng_templ` keeps information/slots/flexbodies) |
-| `beamng::dae_import`   | `.dae` -> polygons + `N`, `uv`, `shop_materialpath` |
+| `beamng::dae_import`   | `.dae`/`.cdae` -> polygons + `N`, `uv`, `shop_materialpath` |
 | `beamng::dae_export`   | polygons -> `.dae` |
 | `beamng::jbeam_beams`  | generates beam edges between points (k-NN + max distance, deduped, never duplicates existing beams); `beamSpring`/`beamDamp`/`beamDeform`/`beamStrength`/`bng_deformgroup` parms are stamped onto the new beams |
 | `beamng::jbeam_triangulate` | generates collision triangles between node ring-layers: group points by an int `layer` attr, strips consecutive rings, optional end caps |
@@ -97,7 +104,7 @@ geo = jf.parts["car_body"].to_geo()
 python -m pytest tests
 ```
 
-Validated against ~4200 real-world `.jbeam` files and full-vehicle `.dae`
+Validated against 5476 real-world `.jbeam` files (v0.41), 383 `.cdae` files (21M points), and full-vehicle `.dae`
 meshes (up to 2.1M points).
 
 ## Status / TODO
