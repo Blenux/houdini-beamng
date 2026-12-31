@@ -3,42 +3,58 @@
   <!-- BeamNG shelf: import -> generate -> export, in workflow order -->
 
   <tool name="beamng_import_jbeam" label="JBeam Import" icon="SOP_file">
-    <script scriptType="python"><![CDATA[import beamng_houdini.gui as bg
+    <script scriptType="python"><![CDATA[import importlib
+import beamng_houdini.gui as bg
+importlib.reload(bg)
 bg.import_jbeam()]]></script>
   </tool>
 
   <tool name="beamng_import_dae" label="DAE Import" icon="SOP_file">
-    <script scriptType="python"><![CDATA[import beamng_houdini.gui as bg
+    <script scriptType="python"><![CDATA[import importlib
+import beamng_houdini.gui as bg
+importlib.reload(bg)
 bg.import_dae()]]></script>
   </tool>
 
   <tool name="beamng_gen_beams" label="Auto Beams" icon="SOP_polywire">
-    <script scriptType="python"><![CDATA[import beamng_houdini.gui as bg
+    <script scriptType="python"><![CDATA[import importlib
+import beamng_houdini.gui as bg
+importlib.reload(bg)
 bg.gen_beams()]]></script>
   </tool>
 
   <tool name="beamng_gen_triangles" label="Auto Triangles" icon="SOP_polyfill">
-    <script scriptType="python"><![CDATA[import beamng_houdini.gui as bg
+    <script scriptType="python"><![CDATA[import importlib
+import beamng_houdini.gui as bg
+importlib.reload(bg)
 bg.gen_triangles()]]></script>
   </tool>
 
   <tool name="beamng_export_jbeam" label="Export JBeam" icon="SOP_output">
-    <script scriptType="python"><![CDATA[import beamng_houdini.gui as bg
+    <script scriptType="python"><![CDATA[import importlib
+import beamng_houdini.gui as bg
+importlib.reload(bg)
 bg.export_jbeam()]]></script>
   </tool>
 
   <tool name="beamng_export_dae" label="Export DAE" icon="SOP_output">
-    <script scriptType="python"><![CDATA[import beamng_houdini.gui as bg
+    <script scriptType="python"><![CDATA[import importlib
+import beamng_houdini.gui as bg
+importlib.reload(bg)
 bg.export_dae()]]></script>
   </tool>
 
   <tool name="beamng_export_jbeam_node" label="JBeam Export Node" icon="SOP_output">
-    <script scriptType="python"><![CDATA[import beamng_houdini.gui as bg
+    <script scriptType="python"><![CDATA[import importlib
+import beamng_houdini.gui as bg
+importlib.reload(bg)
 bg.new_export_jbeam()]]></script>
   </tool>
 
   <tool name="beamng_export_dae_node" label="DAE Export Node" icon="SOP_output">
-    <script scriptType="python"><![CDATA[import beamng_houdini.gui as bg
+    <script scriptType="python"><![CDATA[import importlib
+import beamng_houdini.gui as bg
+importlib.reload(bg)
 bg.new_export_dae()]]></script>
   </tool>
 
