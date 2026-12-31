@@ -42,6 +42,8 @@ def mesh_to_geo(geo: hou.Geometry, mesh: Mesh,
             geo.addAttrib(hou.attribType.Point, "uv", (0.0, 0.0, 0.0))
     mat_attr = geo.findPrimAttrib("shop_materialpath") or \
         geo.addAttrib(hou.attribType.Prim, "shop_materialpath", "")
+    name_attr = geo.findPrimAttrib("name") or \
+        geo.addAttrib(hou.attribType.Prim, "name", "")
     xform = bng_to_hou if convert else (lambda p: p)
     pts = []
     for i, pos in enumerate(mesh.points):
@@ -58,6 +60,7 @@ def mesh_to_geo(geo: hou.Geometry, mesh: Mesh,
         prim = geo.createPolygon()
         for i in indices:
             prim.addVertex(pts[i])
+        prim.setAttribValue(name_attr, mesh.name)
         if mat:
             prim.setAttribValue(mat_attr, mat)
 
@@ -97,9 +100,51 @@ def geo_to_mesh(geo: hou.Geometry, name: str = "mesh",
     return mesh
 
 
+def geo_to_meshes(geo: hou.Geometry, name: str = "mesh",
+                  convert: bool = True) -> list[Mesh]:
+    name_attr = geo.findPrimAttrib("name")
+    if not name_attr:
+        return [geo_to_mesh(geo, name, convert=convert)]
+    buckets: dict[str, list] = {}
+    for prim in geo.prims():
+        if prim.type() == hou.primType.Polygon:
+            buckets.setdefault(prim.attribValue(name_attr), []).append(prim)
+    meshes = []
+    for mname, prims in buckets.items():
+        sub = hou.Geometry()
+        n_attr = geo.findPointAttrib("N")
+        uv_attr = geo.findPointAttrib("uv")
+        if n_attr:
+            sub.addAttrib(hou.attribType.Point, "N", (0.0, 0.0, 0.0))
+        if uv_attr:
+            sub.addAttrib(hou.attribType.Point, "uv", (0.0, 0.0, 0.0))
+        s_mat = sub.addAttrib(hou.attribType.Prim, "shop_materialpath", "")
+        mat_attr = geo.findPrimAttrib("shop_materialpath")
+        remap: dict = {}
+        for prim in prims:
+            out = sub.createPolygon()
+            for v in prim.vertices():
+                src = v.point()
+                if src not in remap:
+                    p = sub.createPoint()
+                    p.setPosition(src.position())
+                    if n_attr:
+                        p.setAttribValue(sub.findPointAttrib("N"),
+                                         src.attribValue(n_attr))
+                    if uv_attr:
+                        p.setAttribValue(sub.findPointAttrib("uv"),
+                                         src.attribValue(uv_attr))
+                    remap[src] = p
+                out.addVertex(remap[src])
+            if mat_attr:
+                out.setAttribValue(s_mat, prim.attribValue(mat_attr))
+        meshes.append(geo_to_mesh(sub, mname, convert=convert))
+    return meshes
+
+
 def geo_to_dae(geo: hou.Geometry, path: str, name: str = "mesh",
                convert: bool = True) -> None:
-    dae_dump([geo_to_mesh(geo, name, convert=convert)], path)
+    dae_dump(geo_to_meshes(geo, name, convert=convert), path)
 
 
 # ------------------------------------------------------------- jbeam -> geo
