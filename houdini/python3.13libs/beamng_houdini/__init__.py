@@ -21,6 +21,7 @@ import hou  # noqa: E402
 
 from beamng_core import sjson  # noqa: E402
 from beamng_core.coords import bng_to_hou, hou_to_bng  # noqa: E402
+from beamng_core.cdae import cdae_load  # noqa: E402
 from beamng_core.dae import load as dae_load, dump as dae_dump  # noqa: E402
 from beamng_core.geometry import JbeamGeo, Mesh  # noqa: E402
 from beamng_core.jbeam import JbeamFile, JbeamPart  # noqa: E402
@@ -63,8 +64,9 @@ def mesh_to_geo(geo: hou.Geometry, mesh: Mesh,
 
 def dae_to_geo(geo: hou.Geometry, path: str,
                convert: bool = True) -> list[str]:
+    loader = cdae_load if path.lower().endswith(".cdae") else dae_load
     names = []
-    for mesh in dae_load(path):
+    for mesh in loader(path):
         mesh_to_geo(geo, mesh, convert=convert)
         names.append(mesh.name)
     return names
