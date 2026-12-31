@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - name: Install Pillow for render tests
-        run: pip install pillow pytest
+      - name: Install test dependencies
+        run: pip install pillow pytest msgpack zstandard
       - name: Run core tests
         run: python -m pytest tests -q
