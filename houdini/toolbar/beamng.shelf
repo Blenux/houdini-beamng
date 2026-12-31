@@ -30,6 +30,13 @@ importlib.reload(bg)
 bg.gen_triangles()]]></script>
   </tool>
 
+  <tool name="beamng_validate" label="Validate" icon="SOP_info">
+    <script scriptType="python"><![CDATA[import importlib
+import beamng_houdini.gui as bg
+importlib.reload(bg)
+bg.gen_validate()]]></script>
+  </tool>
+
   <tool name="beamng_export_jbeam" label="Export JBeam" icon="SOP_output">
     <script scriptType="python"><![CDATA[import importlib
 import beamng_houdini.gui as bg
@@ -63,6 +70,7 @@ bg.new_export_dae()]]></script>
     <memberTool name="beamng_import_dae"/>
     <memberTool name="beamng_gen_beams"/>
     <memberTool name="beamng_gen_triangles"/>
+    <memberTool name="beamng_validate"/>
     <memberTool name="beamng_export_jbeam"/>
     <memberTool name="beamng_export_dae"/>
     <memberTool name="beamng_export_jbeam_node"/>

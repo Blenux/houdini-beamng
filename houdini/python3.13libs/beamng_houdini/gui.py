@@ -231,6 +231,10 @@ def gen_triangles():
     return create_sop("jbeam_triangulate")
 
 
+def gen_validate():
+    return create_sop("jbeam_validate")
+
+
 def new_export_jbeam():
     return create_sop("jbeam_export")
 
