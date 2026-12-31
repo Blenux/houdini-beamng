@@ -256,11 +256,17 @@ def jbeam_to_geo(geo: hou.Geometry, path: str,
                  convert: bool = True) -> list[str]:
     jf = JbeamFile.load(path)
     names = []
+    import json as _json
     for name, p in jf.parts.items():
         if part and name != part:
             continue
         jgeo_to_geo(geo, p.to_geo(), convert=convert)
         names.append(name)
+        refnodes = p.sections.get("refNodes")
+        if refnodes:
+            attr = geo.findGlobalAttrib("jbeam_refnodes") or \
+                geo.addAttrib(hou.attribType.Global, "jbeam_refnodes", "")
+            geo.setGlobalAttribValue(attr, _json.dumps(refnodes))
     return names
 
 
@@ -319,5 +325,32 @@ def geo_to_jbeam(geo: hou.Geometry, path: str,
             name = src.name
             base = {k: v for k, v in src.sections.items()
                     if k not in ("nodes", "beams", "triangles", "quads")}
-    part = JbeamPart.from_geo(name, geo_to_jgeo(geo, convert=convert), base)
+    import json as _json
+    jgeo = geo_to_jgeo(geo, convert=convert)
+    ref_attr = geo.findGlobalAttrib("jbeam_refnodes")
+    if ref_attr and "refNodes" not in base:
+        try:
+            base["refNodes"] = _json.loads(
+                geo.stringAttribValue(ref_attr))
+        except (ValueError, TypeError):
+            pass
+    elif "refNodes" not in base:
+        mark_attr = geo.findPointAttrib("refnode")
+        if mark_attr:
+            roles: dict[str, str] = {}
+            for pt in geo.points():
+                role = pt.attribValue(mark_attr)
+                if role:
+                    nm = (pt.attribValue(geo.findPointAttrib("jbeam_name"))
+                          if geo.findPointAttrib("jbeam_name") else "")
+                    if nm:
+                        roles[role] = nm
+            if "ref" in roles:
+                cols = sorted(roles)
+                base["refNodes"] = [
+                    [c + ":" for c in cols],
+                    [roles[c] for c in cols],
+                ]
+
+    part = JbeamPart.from_geo(name, jgeo, base)
     JbeamFile({name: part}).dump(path)
