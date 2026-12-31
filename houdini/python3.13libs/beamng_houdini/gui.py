@@ -48,7 +48,7 @@ def import_jbeam(path: str | None = None):
 
 
 def import_dae(path: str | None = None):
-    path = path or _pick_file("*.dae", "Import BeamNG DAE")
+    path = path or _pick_file("*.dae *.cdae", "Import BeamNG DAE")
     if not path:
         return
     name = os.path.splitext(os.path.basename(path))[0]
