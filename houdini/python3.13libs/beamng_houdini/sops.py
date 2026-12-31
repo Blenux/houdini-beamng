@@ -117,6 +117,31 @@ def auto_triangles(node: hou.Node, geo: hou.Geometry) -> None:
     geo.setPrimStringAttribValues("jb_type", type_vals)
 
 
+def validate_jbeam_geo(node: hou.Node, geo: hou.Geometry) -> None:
+    """Validate the input geometry as a jbeam structure. Passes geometry
+    through unchanged; issues surface as node warnings and a
+    ``jbeam_validation`` detail attribute summary."""
+    from beamng_core.validate import validate_jgeo
+    from . import geo_to_jgeo
+
+    jg = geo_to_jgeo(geo, convert=False)
+    issues = validate_jgeo(jg)
+    errors = [i for i in issues if i.severity == "error"]
+    warnings = [i for i in issues if i.severity == "warning"]
+
+    summary = (f"{len(errors)} errors, {len(warnings)} warnings\n" +
+               "\n".join(str(i) for i in issues[:50]))
+    if not geo.findGlobalAttrib("jbeam_validation"):
+        geo.addAttrib(hou.attribType.Global, "jbeam_validation", "")
+    geo.setGlobalAttribValue("jbeam_validation", summary)
+
+    if errors or warnings:
+        raise hou.NodeWarning(
+            "%d errors, %d warnings:\n%s" %
+            (len(errors), len(warnings),
+             "\n".join(str(i) for i in issues[:20])))
+
+
 def _fparm(node, name: str, default: float) -> float:
     p = node.parm(name)
     return float(p.eval()) if p else default
