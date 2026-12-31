@@ -53,6 +53,36 @@ def import_jbeam(path: str | None = None):
     return sop
 
 
+def _node_safe(name: str) -> str:
+    out = "".join(c if c.isalnum() or c == "_" else "_" for c in name)
+    if out and out[0].isdigit():
+        out = "m_" + out
+    return out
+
+
+def build_submesh_network(sop):
+    """Split the imported geometry into one blast node per submesh
+    (Blender outliner-object style), merged back together. Every prim
+    keeps its `name` attribute, so the merge output still exports as
+    separate submeshes."""
+    geo_node = sop.parent()
+    names = sorted({n for n in
+                    sop.geometry().primStringAttribValues("name") if n})
+    if len(names) <= 1:
+        return
+    merge = geo_node.createNode("merge", "all_submeshes")
+    for i, mname in enumerate(names):
+        blast = geo_node.createNode("blast", _node_safe(mname))
+        blast.parm("group").set("@name=%s" % mname)
+        blast.parm("grouptype").set("prims")
+        blast.parm("negate").set(True)
+        blast.setInput(0, sop)
+        merge.setInput(i, blast)
+    merge.setDisplayFlag(True)
+    merge.setRenderFlag(True)
+    geo_node.layoutChildren()
+
+
 def import_dae(path: str | None = None):
     path = path or _pick_file("*.dae *.cdae", "Import BeamNG DAE")
     if not path:
@@ -61,10 +91,9 @@ def import_dae(path: str | None = None):
     geo = _new_geo_node(name + "_mesh")
     sop = geo.createNode("beamng::dae_import::1.0", "dae_import")
     sop.parm("bng_file").set(path)
-    sop.setDisplayFlag(True)
-    sop.setRenderFlag(True)
     geo.setDisplayFlag(True)
     _cook_or_report(sop)
+    build_submesh_network(sop)
     return sop
 
 
